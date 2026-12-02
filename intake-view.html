@@ -95,7 +95,7 @@ select.st{background:var(--navy);color:var(--text);border:1px solid var(--gold-l
   }
 
   var FORM = { life: 'Application Intake', annuity: 'Annuity Supplement' };
-  function formName(s) { return (FORM[s.form] || s.form || 'Intake') + (s.role === 'spouse' ? ' (spouse)' : ''); }
+  function formName(s) { return (FORM[s.form] || s.form || 'Intake') + (s.role === 'spouse' ? ' (spouse)' : '') + (s.part === 'insured' ? ' (insured)' : s.part === 'grantor' ? ' (trust owner)' : ''); }
   function when(d) { return d ? new Date(d).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : ''; }
 
   function textVersion(r) {
