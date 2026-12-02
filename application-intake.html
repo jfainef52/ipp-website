@@ -1014,7 +1014,7 @@ function WelcomeScreen({ onStart, hasSaved, onResume, onClear, spouseMode, part 
           </p>
         )}
         <p style={{ fontSize: 14.5, lineHeight: 1.7, color: WARM, fontWeight: 300, marginBottom: 10 }}>
-          This interview gathers the personal, financial, health, and beneficiary information your advisor needs to prepare your application. Plan on about 15–20 minutes with your information in front of you.
+          {part === "grantor" ? "This interview gathers the personal, financial, and trust information your advisor needs to prepare the application." : part === "insured" ? "This interview gathers the personal and health information your advisor needs to prepare the application." : "This interview gathers the personal, financial, health, and beneficiary information your advisor needs to prepare your application."} Plan on about 15–20 minutes with your information in front of you.
         </p>
         <p style={{ fontSize: 13, lineHeight: 1.65, color: GRAY, fontWeight: 300, marginBottom: 26 }}>
           Product design, coverage amounts, and account allocations are handled by your advisor — you won't be asked to make those decisions here. If you're married, you'll have the option to add your spouse's information as well.
