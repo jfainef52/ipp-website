@@ -296,12 +296,16 @@ function personTemplates(id) {
       options: [{ id: "cancer", label: "Cancer" }, { id: "heart", label: "Heart disease" }, { id: "huntingtons", label: "Huntington's disease" }, { id: "als", label: "ALS (Lou Gehrig's disease)" }, { id: "kidney", label: "Polycystic kidney disease" }, { id: "none", label: "None known" }] , why: "A family history of certain hereditary conditions can affect rate class even when {poss} own health is excellent."},
     { key: "mother_status", phase: "health", type: "single", q: "Is {poss} biological mother living or deceased?",
       options: [{ id: "living", label: "Living" }, { id: "deceased", label: "Deceased" }, { id: "unknown", label: "Unknown" }] , why: "Family longevity is a classic underwriting factor, especially for conditions with a genetic link."},
+    { key: "mother_age_living", phase: "health", type: "number", q: "About how old is {poss} mother?", placeholder: "Current age",
+      cond: a => a[id("mother_status")] === "living", why: "Family longevity is part of the underwriting picture, and a parent who is living at an older age is a favorable sign." },
     { key: "mother_age_death", phase: "health", type: "number", q: "About how old was {poss} mother when she passed away?", placeholder: "Age at death",
       cond: a => a[id("mother_status")] === "deceased" , why: "Age at death matters more than the fact of death alone — dying young from a hereditary condition carries more underwriting weight than a death from natural causes at an older age."},
     { key: "mother_cause_death", phase: "health", type: "select", options: CAUSES, q: "What was the cause of death, if known?",
       cond: a => a[id("mother_status")] === "deceased" , why: "The specific cause tells the underwriter whether there's a hereditary risk pattern to account for."},
     { key: "father_status", phase: "health", type: "single", q: "Is {poss} biological father living or deceased?",
       options: [{ id: "living", label: "Living" }, { id: "deceased", label: "Deceased" }, { id: "unknown", label: "Unknown" }] , why: "Family longevity is a classic underwriting factor, especially for conditions with a genetic link."},
+    { key: "father_age_living", phase: "health", type: "number", q: "About how old is {poss} father?", placeholder: "Current age",
+      cond: a => a[id("father_status")] === "living", why: "Family longevity is part of the underwriting picture, and a parent who is living at an older age is a favorable sign." },
     { key: "father_age_death", phase: "health", type: "number", q: "About how old was {poss} father when he passed away?", placeholder: "Age at death",
       cond: a => a[id("father_status")] === "deceased" , why: "Age at death matters more than the fact of death alone — dying young from a hereditary condition carries more underwriting weight than a death from natural causes at an older age."},
     { key: "father_cause_death", phase: "health", type: "select", options: CAUSES, q: "What was the cause of death, if known?",
@@ -398,9 +402,10 @@ const ownerQs = [
 // ─────────────────────────────────────────────────────────────
 function beneficiaryBlock(kind, n) {
   // kind: "primary" | "contingent"
-  const label = n === 1 ? "first" : n === 2 ? "second" : "third";
+  const label = ["first", "second", "third", "fourth", "fifth"][n - 1] || String(n);
+  const countOf = a => a.num_primary_beneficiaries === "6plus" ? 6 : a.num_primary_beneficiaries === "3plus" ? 3 : (Number(a.num_primary_beneficiaries) || 0);
   const gate = kind === "primary"
-    ? a => ["2", "3plus"].includes(a.num_primary_beneficiaries) || n === 1
+    ? a => n === 1 || countOf(a) >= n
     : a => a.has_contingent === "yes" && (n === 1 || a.num_contingent_beneficiaries === "2");
   const prefix = `${kind}_ben${n}_`;
   return [
@@ -425,12 +430,15 @@ function beneficiaryBlock(kind, n) {
 
 const beneficiaryQs = [
   { id: "num_primary_beneficiaries", phase: "beneficiary", type: "single", q: "How many primary beneficiaries would you like to name?",
-    options: [{ id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3plus", label: "3 or more" }] , why: "A carrier won't issue a policy without at least one named primary beneficiary on file."},
-  { id: "primary_ben3plus_note", phase: "beneficiary", type: "textarea",
-    q: "Please list the names, relationships, and intended share for each additional primary beneficiary — your advisor will collect full details for each.",
-    condition: a => a.num_primary_beneficiaries === "3plus" , why: "We can only collect two beneficiaries per person in this format — this note makes sure nothing gets lost for the rest."},
+    options: [{ id: "1", label: "1" }, { id: "2", label: "2" }, { id: "3", label: "3" }, { id: "4", label: "4" }, { id: "5", label: "5" }, { id: "6plus", label: "More than 5" }] , why: "A carrier won't issue a policy without at least one named primary beneficiary on file."},
+  { id: "primary_ben_more_note", phase: "beneficiary", type: "textarea",
+    q: "Please list the names, relationships, and intended share for each primary beneficiary beyond the first five. Your advisor will collect the rest of their details.",
+    condition: a => a.num_primary_beneficiaries === "6plus", why: "We collect full details for up to five beneficiaries. This note makes sure nothing gets lost for the rest." },
   ...beneficiaryBlock("primary", 1),
   ...beneficiaryBlock("primary", 2),
+  ...beneficiaryBlock("primary", 3),
+  ...beneficiaryBlock("primary", 4),
+  ...beneficiaryBlock("primary", 5),
 ];
 
 // ─────────────────────────────────────────────────────────────
@@ -534,7 +542,7 @@ const PERSON_SCREENS = [
   { id: "conds", title: "{POSS} medical conditions", keys: ["health_conditions", "conditions_details"] },
   { id: "quick", title: "{POSS} quick health questions", keys: ["reduced_work_disability", "substance_use_history", "substance_details", "recent_medical_visits", "pending_appointments", "adl_assistance", "medical_devices", "medical_devices_details"] },
   { id: "famhx", title: "{POSS} family history", keys: ["family_history"] },
-  { id: "parents", title: "{POSS} parents", keys: ["mother_status", "mother_age_death", "mother_cause_death", "father_status", "father_age_death", "father_cause_death"] },
+  { id: "parents", title: "{POSS} parents", keys: ["mother_status", "mother_age_living", "mother_age_death", "mother_cause_death", "father_status", "father_age_living", "father_age_death", "father_cause_death"] },
   { id: "activities", title: "{POSS} activities and travel", keys: ["hazardous_avocations", "aviation_activity", "aviation_details", "foreign_travel_plans", "foreign_travel_details"] },
   { id: "background", title: "{POSS} background", keys: ["driving_record", "criminal_history", "bankruptcy", "insurance_declined_history", "pending_other_apps"] },
 ];
@@ -549,10 +557,17 @@ const SCREEN_DEFS = [
   { id: "repl", title: "Replacing your coverage", keys: ["replacing_coverage", "replacement_details"] },
   { id: "household", title: "Household", keys: ["marital_status", "spouse_existing_insurance", "add_spouse", "spouse_same_address", "combine_net_worth"] },
   ...PERSON_SCREENS.map(s => ({ ...s, id: "sp_" + s.id, prefix: "sp_", tokens: SPOUSE_TOKENS })),
-  { id: "ben1", title: "Primary beneficiary", keys: ["num_primary_beneficiaries", "primary_ben3plus_note", ...benKeys(1, ["name", "relationship", "share"])] },
+  { id: "ben1", title: "Primary beneficiary", keys: ["num_primary_beneficiaries", ...benKeys(1, ["name", "relationship", "share"])] },
   { id: "ben1b", title: "Primary beneficiary: details", keys: benDetail(1) },
   { id: "ben2", title: "Second primary beneficiary", keys: benKeys(2, ["name", "relationship", "share"]) },
   { id: "ben2b", title: "Second primary beneficiary: details", keys: benDetail(2) },
+  { id: "ben3", title: "Third primary beneficiary", keys: benKeys(3, ["name", "relationship", "share"]) },
+  { id: "ben3b", title: "Third primary beneficiary: details", keys: benDetail(3) },
+  { id: "ben4", title: "Fourth primary beneficiary", keys: benKeys(4, ["name", "relationship", "share"]) },
+  { id: "ben4b", title: "Fourth primary beneficiary: details", keys: benDetail(4) },
+  { id: "ben5", title: "Fifth primary beneficiary", keys: benKeys(5, ["name", "relationship", "share"]) },
+  { id: "ben5b", title: "Fifth primary beneficiary: details", keys: benDetail(5) },
+  { id: "benmore", title: "Additional primary beneficiaries", keys: ["primary_ben_more_note"] },
   { id: "wrap", title: "Final details", keys: ["contact_preference", "best_time_to_reach", "additional_notes"] },
 ];
 
@@ -580,8 +595,8 @@ const LABELS = {
   substance_details: "Which substance, how often, and when last used",
   recent_medical_visits: "Hospital stay, ER visit, or major tests in the last 5 years?", pending_appointments: "Pending medical appointments?",
   adl_assistance: "Help needed with daily activities?", medical_devices: "Wheelchair, walker, oxygen, or similar device?", medical_devices_details: "Which devices",
-  family_history: "Parent or sibling with any of these", mother_status: "Mother", mother_age_death: "Her age at death", mother_cause_death: "Cause of death",
-  father_status: "Father", father_age_death: "His age at death", father_cause_death: "Cause of death",
+  family_history: "Parent or sibling with any of these", mother_status: "Mother", mother_age_living: "Her current age", mother_age_death: "Her age at death", mother_cause_death: "Cause of death",
+  father_status: "Father", father_age_living: "His current age", father_age_death: "His age at death", father_cause_death: "Cause of death",
   aviation_activity: "Fly as a pilot or crew member?", aviation_details: "Certificate, aircraft, and hours per year",
   hazardous_avocations: "Hazardous activities", foreign_travel_plans: "High-risk foreign travel in the next 2 years?", foreign_travel_details: "Where, why, and how long",
   driving_record: "Suspended license, DUI, or 3+ moving violations in the last 5 years?",
@@ -589,7 +604,7 @@ const LABELS = {
   insurance_declined_history: "Insurance ever declined, rated, or modified?", pending_other_apps: "Other life or disability application in the last 12 months?",
   marital_status: "Marital status", spouse_existing_insurance: "Life insurance now in force on your spouse",
   add_spouse: "Include your spouse’s information now?", spouse_same_address: "Spouse lives at the same address?", combine_net_worth: "Treat net worth as one household figure?",
-  num_primary_beneficiaries: "How many primary beneficiaries?", primary_ben3plus_note: "Additional beneficiaries: names, relationships, shares",
+  num_primary_beneficiaries: "How many primary beneficiaries?", primary_ben_more_note: "Additional beneficiaries: names, relationships, shares",
   has_existing_coverage: "Life insurance or annuity in force on your life?", has_second_existing_coverage: "Another policy or contract?",
   replacing_coverage: "Replacing, reducing, or borrowing from existing coverage?", replacement_details: "Which company and policy number",
   contact_preference: "Best way to reach you", best_time_to_reach: "Best time to reach you", additional_notes: "Anything else for your advisor",
