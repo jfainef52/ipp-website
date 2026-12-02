@@ -73,7 +73,7 @@ function notifyTeam(answers, submissionId) {
     if (typeof emailjs === "undefined") return;
     emailjs.init(EMAILJS_PUBLIC_KEY);
     const name = ((answers.first_name || "") + " " + (answers.last_name || "")).trim() || "A client";
-    const kind = (INTAKE_FORM === "annuity" ? "Annuity Supplement" : "Application Intake") + (answers.__spouse ? " (spouse)" : "");
+    const kind = (INTAKE_FORM === "annuity" ? "Annuity Supplement" : "Application Intake") + partSuffix(answers.__spouse ? "spouse" : "", answers.__part);
     const link = SITE + "/intake-view.html?s=" + encodeURIComponent(submissionId || "");
     const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0E1824;color:#F5F2EC;border-radius:8px;">'
       + '<p style="margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#C8A96E;">New submission</p>'
@@ -173,6 +173,8 @@ const SECTION_LABELS = {
   coverage:    "Existing Coverage & Replacement",
   suitability: "Financial Profile",
   billing:     "Billing & Delivery Preferences",
+  trust:       "The Trust",
+  premium:     "Paying the Premiums",
   wrapup:      "Final Details",
 };
 
@@ -498,6 +500,39 @@ const wrapupQs = [
   { id: "additional_notes", phase: "wrapup", type: "textarea", q: "Anything else you'd like your advisor to know before preparing your application?" , why: "Gives you a chance to flag anything unusual before your advisor prepares the paperwork, so there are no surprises later."},
 ];
 
+// ─────────────────────────────────────────────────────────────
+// TRUST OWNER (grantor) QUESTIONS. Only shown on the trust-owner link.
+// ─────────────────────────────────────────────────────────────
+const TRUST_WHY = "The carrier needs the trust's exact legal details to issue the policy in the trust's name. Anything that does not match the trust document can delay the application.";
+const trustQs = [
+  { id: "trust_name", phase: "trust", type: "text", q: "What is the full legal name of the trust?", placeholder: "e.g. The Smith Family Irrevocable Trust", why: TRUST_WHY },
+  { id: "trust_date", phase: "trust", type: "date", q: "What is the date of the trust agreement?", why: "Carriers ask for the date the trust was signed, and the policy application must match it." },
+  { id: "trust_tin", phase: "trust", type: "text", q: "What is the trust's tax ID (EIN)? If it uses a Social Security number instead, enter that.", placeholder: "XX-XXXXXXX", why: "The carrier reports to the IRS under the owner's tax ID, so a trust that owns a policy needs its own." },
+  { id: "trust_signed", phase: "trust", type: "single", q: "Has the trust been signed and finalized?", options: [{ id: "yes", label: "Yes, it is signed" }, { id: "drafting", label: "Not yet, it is still being drafted" }, { id: "unsure", label: "I am not sure" }], why: "Carriers will not accept an application for a trust that does not yet exist, so your advisor needs to know where it stands." },
+  { id: "trust_address_same", phase: "trust", type: "single", q: "Does the trust use your home address?", options: YN, why: "The policy is mailed to the owner, so the trust needs a mailing address." },
+  { id: "trust_address_street", phase: "trust", type: "text", q: "What is the trust's street address?", placeholder: "Street address", condition: a => a.trust_address_same === "no", why: "The policy is mailed to the owner, so the trust needs a mailing address." },
+  { id: "trust_address_city", phase: "trust", type: "text", q: "City", placeholder: "City", condition: a => a.trust_address_same === "no", why: "The policy is mailed to the owner, so the trust needs a mailing address." },
+  { id: "trust_address_state", phase: "trust", type: "select", options: ADDRESS_STATES, q: "State", condition: a => a.trust_address_same === "no", why: "The policy is mailed to the owner, so the trust needs a mailing address." },
+  { id: "trust_address_zip", phase: "trust", type: "text", q: "ZIP code", placeholder: "ZIP or postal code", condition: a => a.trust_address_same === "no", why: "The policy is mailed to the owner, so the trust needs a mailing address." },
+  { id: "trust_phone", phase: "trust", type: "text", q: "What phone number should the carrier use for the trust?", placeholder: "(555) 555-5555", why: "The carrier may need to reach the trust's contact person about ownership paperwork." },
+  { id: "trust_email", phase: "trust", type: "email", q: "What email address should the carrier use for the trust?", placeholder: "name@email.com", why: "Used for required disclosures and policy documents addressed to the trust." },
+  { id: "trust_grantor_relation", phase: "trust", type: "single", q: "How are you related to the person being insured?", options: [{ id: "spouse", label: "Spouse" }, { id: "parent", label: "Parent" }, { id: "child", label: "Child" }, { id: "sibling", label: "Sibling" }, { id: "business", label: "Business partner" }, { id: "other", label: "Other" }], why: "Carriers ask how the owner is connected to the insured to confirm there is a genuine financial interest in the coverage." },
+  { id: "trust_grantor_relation_other", phase: "trust", type: "text", q: "How are you related?", placeholder: "Relationship", condition: a => a.trust_grantor_relation === "other", why: "Carriers ask how the owner is connected to the insured to confirm there is a genuine financial interest in the coverage." },
+  { id: "trust_grantor_is_trustee", phase: "trust", type: "single", q: "Are you also a trustee of this trust?", options: YN, why: "The application lists every trustee, and the carrier needs to know who has authority to sign for the trust." },
+  { id: "trust_trustee_names", phase: "trust", type: "textarea", q: "Please list every trustee: full name, relationship to you, phone, and email. Include yourself if you are a trustee.", why: "Carriers require the name of each trustee, and each may be asked to sign the application." },
+  { id: "trust_authorized_rep", phase: "trust", type: "textarea", q: "Is there an attorney, CPA, or other person we may talk to about the trust? If so, give their name and contact details. (Leave blank if none.)", why: "Some carriers ask for an authorized representative, and it helps your advisor resolve trust questions quickly." },
+  { id: "trust_is_beneficiary", phase: "trust", type: "single", q: "Is the trust also the beneficiary of the policy?", options: [{ id: "yes", label: "Yes, the trust is the beneficiary" }, { id: "no", label: "No, someone else is the beneficiary" }, { id: "unsure", label: "I am not sure" }], why: "Trust-owned policies usually name the trust as beneficiary. Your advisor needs to confirm this before the application is prepared." },
+  { id: "trust_beneficiary_notes", phase: "trust", type: "textarea", q: "Who should be the beneficiary, and what share should each receive?", condition: a => ["no", "unsure"].includes(a.trust_is_beneficiary), why: "This lets your advisor confirm the beneficiary designation with you and your attorney before anything is filed." },
+];
+
+const premiumQs = [
+  { id: "prem_payor", phase: "premium", type: "single", q: "Who will pay the premiums?", options: [{ id: "grantor", label: "I will, personally (usually as gifts to the trust)" }, { id: "trust", label: "The trust, from its own funds" }, { id: "insured", label: "The insured" }, { id: "other", label: "Someone else" }], why: "Carriers ask who pays the premium to confirm the funds are the payor's own and to flag any gift or financing arrangements." },
+  { id: "prem_payor_other", phase: "premium", type: "textarea", q: "Please give the payor's full name, relationship to the insured, email, and address.", condition: a => a.prem_payor === "other", why: "A premium payor who is not the owner has to be identified on the application." },
+  { id: "prem_source", phase: "premium", type: "multi", q: "Where will the premium payments come from? Select all that apply.", options: [{ id: "earned", label: "Earned income" }, { id: "unearned", label: "Unearned income (investments, rental, pension)" }, { id: "savings", label: "Savings" }, { id: "gift", label: "Gift" }, { id: "inheritance", label: "Inheritance" }, { id: "business", label: "Business income" }, { id: "trust", label: "Trust assets" }, { id: "financing", label: "Premium financing (a loan)" }, { id: "other", label: "Other" }], why: "Carriers must record the source of funds for premium payments as part of their financial and anti-money-laundering review." },
+  { id: "prem_source_other", phase: "premium", type: "text", q: "What is the other source?", placeholder: "Describe the source", condition: a => Array.isArray(a.prem_source) && a.prem_source.includes("other"), why: "Carriers must record the source of funds for premium payments." },
+  { id: "prem_financing_note", phase: "premium", type: "textarea", q: "Premium financing: who is the lender, and what are the rough terms, if you know them?", condition: a => Array.isArray(a.prem_source) && a.prem_source.includes("financing"), why: "A financed policy goes through extra review and usually needs the lender's paperwork." },
+];
+
 const QUESTIONS = [
   ...applicantQs,
   ...householdQs,
@@ -509,6 +544,8 @@ const QUESTIONS = [
   ...suitabilityQs,
   ...billingQs,
   ...wrapupQs,
+  ...trustQs,
+  ...premiumQs,
 ];
 const qMap = Object.fromEntries(QUESTIONS.map(q => [q.id, q]));
 
@@ -568,6 +605,11 @@ const SCREEN_DEFS = [
   { id: "ben5", title: "Fifth primary beneficiary", keys: benKeys(5, ["name", "relationship", "share"]) },
   { id: "ben5b", title: "Fifth primary beneficiary: details", keys: benDetail(5) },
   { id: "benmore", title: "Additional primary beneficiaries", keys: ["primary_ben_more_note"] },
+  { id: "trust1", title: "The trust", keys: ["trust_name", "trust_date", "trust_tin", "trust_signed"] },
+  { id: "trust2", title: "The trust: contact details", keys: ["trust_address_same", "trust_address_street", ["trust_address_city", "trust_address_state", "trust_address_zip"], "trust_phone", "trust_email"] },
+  { id: "trust3", title: "Trustees and your role", keys: ["trust_grantor_relation", "trust_grantor_relation_other", "trust_grantor_is_trustee", "trust_trustee_names", "trust_authorized_rep"] },
+  { id: "trust4", title: "The trust and the beneficiary", keys: ["trust_is_beneficiary", "trust_beneficiary_notes"] },
+  { id: "prem", title: "Paying the premiums", keys: ["prem_payor", "prem_payor_other", "prem_source", "prem_source_other", "prem_financing_note"] },
   { id: "wrap", title: "Final details", keys: ["contact_preference", "best_time_to_reach", "additional_notes"] },
 ];
 
@@ -607,6 +649,12 @@ const LABELS = {
   num_primary_beneficiaries: "How many primary beneficiaries?", primary_ben_more_note: "Additional beneficiaries: names, relationships, shares",
   has_existing_coverage: "Life insurance or annuity in force on your life?", has_second_existing_coverage: "Another policy or contract?",
   replacing_coverage: "Replacing, reducing, or borrowing from existing coverage?", replacement_details: "Which company and policy number",
+  trust_name: "Trust name", trust_date: "Date of trust agreement", trust_tin: "Trust tax ID", trust_signed: "Trust signed and finalized?",
+  trust_address_same: "Trust uses the owner’s home address?", trust_address_street: "Trust street address", trust_address_city: "Trust city", trust_address_state: "Trust state", trust_address_zip: "Trust ZIP code",
+  trust_phone: "Trust phone", trust_email: "Trust email", trust_grantor_relation: "Relationship to the insured", trust_grantor_relation_other: "Relationship (other)",
+  trust_grantor_is_trustee: "Also a trustee?", trust_trustee_names: "Trustees: name, relationship, phone, email", trust_authorized_rep: "Attorney, CPA, or other authorized contact",
+  trust_is_beneficiary: "Trust is also the beneficiary?", trust_beneficiary_notes: "Who should be the beneficiary, and shares",
+  prem_payor: "Who pays the premiums", prem_payor_other: "Payor’s name, relationship, email, address", prem_source: "Source of premium payments", prem_source_other: "Other source", prem_financing_note: "Premium financing: lender and terms",
   contact_preference: "Best way to reach you", best_time_to_reach: "Best time to reach you", additional_notes: "Anything else for your advisor",
 };
 const BEN_LABELS = { name: "Full legal name", relationship: "Relationship to you", share: "Percent share", dob: "Date of birth", ssn_tin: "Social Security number or tax ID", address_street: "Street address", address_city: "City", address_state: "State", address_zip: "ZIP code", phone: "Phone number" };
@@ -621,9 +669,20 @@ function labelFor(q) {
   return q.q;
 }
 
+// Which screens each kind of link shows. "full" is the original single-person form.
+const GRANTOR_SCREENS = ["name", "birth", "ids", "contact", "home", "work", "income", "trust1", "trust2", "trust3", "trust4", "prem", "wrap"];
+const partShows = (part, id) =>
+  part === "grantor" ? GRANTOR_SCREENS.includes(id)
+  : part === "insured" ? !/^(ben|trust|prem)/.test(id)
+  : !/^(trust|prem)/.test(id);
+const PART_LABEL = { insured: " (insured)", grantor: " (trust owner)" };
+const partSuffix = (role, part) => (role === "spouse" ? " (spouse)" : "") + (PART_LABEL[part] || "");
+
 function buildScreens(answers) {
   const out = [];
+  const part = answers.__part || "full";
   SCREEN_DEFS.forEach(def => {
+    if (!partShows(part, def.id)) return;
     const pf = def.prefix || "";
     const vis = k => { const q = qMap[pf + k]; return q && (q.condition ? q.condition(answers) : true) ? q : null; };
     const rows = [];
@@ -936,7 +995,7 @@ function QuestionScreen({ question, answer, onAnswer, onNext, onBack, stepNum, t
   );
 }
 
-function WelcomeScreen({ onStart, hasSaved, onResume, onClear, spouseMode }) {
+function WelcomeScreen({ onStart, hasSaved, onResume, onClear, spouseMode, part }) {
   return (
     <div style={{ minHeight: "100dvh", background: NAVY, display: "flex", flexDirection: "column", justifyContent: "center", padding: "40px 24px", position: "relative" }}>
       <div style={{ position: "absolute", top: -120, right: -120, width: 420, height: 420, borderRadius: "50%", background: "radial-gradient(circle,rgba(200,169,110,.07) 0%,transparent 70%)" }} />
@@ -944,6 +1003,16 @@ function WelcomeScreen({ onStart, hasSaved, onResume, onClear, spouseMode }) {
         <div dangerouslySetInnerHTML={{ __html: LOGO_SVG }} style={{ marginBottom: 22 }} />
         <div style={{ fontSize: 10, color: GOLD, letterSpacing: ".18em", textTransform: "uppercase", marginBottom: 14 }}>Integrated Planning Partners</div>
         <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 36, fontWeight: 300, lineHeight: 1.2, color: OFFWHITE, marginBottom: 16 }}>Application Intake</h1>
+        {part === "grantor" && (
+          <p style={{ fontSize: 14.5, lineHeight: 1.7, color: GOLD2, fontWeight: 300, marginBottom: 10 }}>
+            You are filling this out as the owner (grantor) of the trust. It covers your own details, the trust, and how the premiums will be paid. The person being insured completes the health questions on a separate, private link, so you will not be asked about anyone's health.
+          </p>
+        )}
+        {part === "insured" && (
+          <p style={{ fontSize: 14.5, lineHeight: 1.7, color: GOLD2, fontWeight: 300, marginBottom: 10 }}>
+            This is your personal and health information. The trust, its beneficiary, and how the premiums are paid are handled separately by the trust owner, so you will not be asked about them.
+          </p>
+        )}
         <p style={{ fontSize: 14.5, lineHeight: 1.7, color: WARM, fontWeight: 300, marginBottom: 10 }}>
           This interview gathers the personal, financial, health, and beneficiary information your advisor needs to prepare your application. Plan on about 15–20 minutes with your information in front of you.
         </p>
@@ -970,13 +1039,17 @@ function WelcomeScreen({ onStart, hasSaved, onResume, onClear, spouseMode }) {
               "Company, policy or contract number, face amount, and year issued for every life insurance policy or annuity you own" ] },
             { h: "The people involved", items: [
               "Beneficiaries — full legal name, date of birth, Social Security number, and address" ] },
+            { h: "The trust", items: [
+              "The trust agreement (name, date signed, and trustees)",
+              "The trust's tax ID (EIN), if it has one",
+              "Where the premium payments will come from" ] },
             { h: "Work and finances", items: [
               "Employer name and how long you've been there",
               "Rough figures for your annual income and net worth" ] },
             { h: "Family health history", items: [
               "Whether each biological parent is living, and if not, their age and cause of death",
               "Any parent or sibling diagnosed with cancer, heart disease, Huntington's, ALS, or polycystic kidney disease" ] },
-          ].map((g, gi, arr) => (
+          ].filter(g => part === "grantor" ? ["Identification", "The trust", "Work and finances"].includes(g.h) : part === "insured" ? !["The people involved", "The trust"].includes(g.h) : g.h !== "The trust").map((g, gi, arr) => (
             <div key={gi} style={{ marginBottom: gi === arr.length - 1 ? 0 : 14 }}>
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".04em", color: GOLD2, marginBottom: 6 }}>{g.h}</div>
               {g.items.map((item, i) => (
@@ -1010,7 +1083,7 @@ function WelcomeScreen({ onStart, hasSaved, onResume, onClear, spouseMode }) {
 
 function maskSensitive(q, text) {
   if (!text || text === "—") return text;
-  const isSsn = /ssn/.test(q.id), isDl = /dl_number$/.test(q.id);
+  const isSsn = /ssn|trust_tin/.test(q.id), isDl = /dl_number$/.test(q.id);
   if (!isSsn && !isDl) return text;
   const last4 = String(text).replace(/[^0-9A-Za-z]/g, "").slice(-4);
   return (isSsn ? "•••-••-" : "••••") + last4;
@@ -1025,7 +1098,7 @@ function SummaryScreen({ answers, screens, onStartOver }) {
   const skipped = skippedGroups.flatMap(g => g.qs);
 
   const buildText = () => {
-    let out = `APPLICATION INTAKE SUMMARY\nIntegrated Planning Partners\nSubmitted ${new Date().toLocaleString()}\nSocial Security and license numbers show only their last four characters.\n`;
+    let out = `APPLICATION INTAKE SUMMARY${(PART_LABEL[answers.__part] || "").toUpperCase()}\nIntegrated Planning Partners\nSubmitted ${new Date().toLocaleString()}\nSocial Security and license numbers show only their last four characters.\n`;
     answeredScreens.forEach(s => {
       out += `\n\n${s.title.toUpperCase()}\n${"-".repeat(s.title.length)}\n`;
       s.qs.forEach(q => { out += `${labelFor(q)}: ${shown(q)}\n`; });
@@ -1321,12 +1394,12 @@ function ReviewScreen({ screens, answers, onEdit, onSubmit, busy, error }) {
 }
 
 // Tells the office the client opened their link (sent only the first time). No details, just a first name.
-function notifyOpened(firstName, role) {
+function notifyOpened(firstName, role, part) {
   try {
     if (typeof emailjs === "undefined") return;
     emailjs.init(EMAILJS_PUBLIC_KEY);
     const who = (firstName || "A client").replace(/[<>&]/g, "");
-    const kind = (INTAKE_FORM === "annuity" ? "Annuity Supplement" : "Application Intake") + (role === "spouse" ? " (spouse)" : "");
+    const kind = (INTAKE_FORM === "annuity" ? "Annuity Supplement" : "Application Intake") + partSuffix(role, part);
     let when = "";
     try { when = new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }) + " Eastern"; } catch (e) { when = new Date().toISOString(); }
     const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0E1824;color:#F5F2EC;border-radius:8px;">'
@@ -1370,7 +1443,7 @@ function App() {
   const loadInvite = async () => {
     setInvite({ state: "loading", error: "", info: {} });
     const res = await callIntake({ action: "get_invite" });
-    if (res.ok) { setInvite({ state: "ok", error: "", info: res }); if (res.first_open) notifyOpened(res.first_name, res.role); }
+    if (res.ok) { setInvite({ state: "ok", error: "", info: res }); if (res.first_open) notifyOpened(res.first_name, res.role, res.part); }
     else setInvite({ state: "error", error: res.error, info: {} });
   };
 
@@ -1393,7 +1466,8 @@ function App() {
   const current = screens[idx];
 
   const spouseMode = PREVIEW ? URL_PARAMS.get("role") === "spouse" : invite.info.role === "spouse";
-  const preset = spouseMode ? { __spouse: true } : {};
+  const part = PREVIEW ? (URL_PARAMS.get("part") || "full") : (invite.info.part || "full");
+  const preset = { ...(spouseMode ? { __spouse: true } : {}), ...(part !== "full" ? { __part: part } : {}) };
   const start = () => { clearSaved(); setAnswers({ ...preset }); setStep(0); setEditing(false); setView("flow"); };
   const resume = () => {
     const saved = readSaved();
@@ -1428,7 +1502,7 @@ function App() {
       const res = await callIntake({
         action: "submit", answers,
         summary: buildAdvisorSummary(screens, answers),
-        meta: { form: INTAKE_FORM, role: spouseMode ? "spouse" : "primary", version: 3, question_count: all.length, skipped_count: all.filter(q => !hasAnswer(q, answers[q.id])).length },
+        meta: { form: INTAKE_FORM, role: spouseMode ? "spouse" : "primary", part, version: 3, question_count: all.length, skipped_count: all.filter(q => !hasAnswer(q, answers[q.id])).length },
       });
       if (!res.ok && res.error !== "already_submitted") {
         setBusy(false);
@@ -1455,7 +1529,7 @@ function App() {
     return <StatusScreen title="This link isn’t working."><p>This page needs the personal link your advisor sent you. The link may be incomplete, replaced, or turned off.</p><ContactLine /></StatusScreen>;
   }
 
-  if (view === "welcome") return <WelcomeScreen onStart={start} hasSaved={hasSaved} onResume={resume} onClear={discardSaved} spouseMode={spouseMode} />;
+  if (view === "welcome") return <WelcomeScreen onStart={start} hasSaved={hasSaved} onResume={resume} onClear={discardSaved} spouseMode={spouseMode} part={part} />;
   if (view === "review") return <ReviewScreen screens={screens} answers={answers} onEdit={editQuestion} onSubmit={submit} busy={busy} error={submitError} />;
   if (view === "thanks") return <SummaryScreen answers={answers} screens={screens} onStartOver={start} />;
   if (view === "flow" && current) {
