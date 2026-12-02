@@ -14,6 +14,8 @@
 
   var FORMS = {
     life:        { label: 'Application Intake (life insurance)', body: { form: 'life' }, intro: 'application intake' },
+    life_insured: { label: 'Application Intake: insured only (personal and health, for a trust-owned policy)', body: { form: 'life', part: 'insured' }, intro: 'application intake' },
+    life_grantor: { label: 'Application Intake: trust owner / grantor (trust, finances, premium payments)', body: { form: 'life', role: 'other', part: 'grantor' }, intro: 'trust owner information', other: true },
     life_spouse: { label: '', body: { form: 'life', role: 'spouse' }, intro: 'application intake', spouse: true },
     annuity_new: { label: 'Annuity Supplement (client has not done the Application Intake)', body: { form: 'annuity', annuity_mode: 'none' }, intro: 'annuity supplement' },
     annuity_done:{ label: 'Annuity Supplement (client already did the Application Intake)', body: { form: 'annuity', annuity_mode: 'done' }, intro: 'annuity supplement' }
@@ -108,13 +110,14 @@
         Object.keys(FORMS).filter(function (k) { return !FORMS[k].spouse; }).map(function (k) { return '<option value="' + k + '">' + esc(FORMS[k].label) + '</option>'; }).join('') +
         (spouseName ? '<option value="life_spouse">' + esc('Application Intake for ' + spouseName + ' (spouse)') + '</option>' : '') +
         '</select><button class="ip-btn" id="ip-create">Create link</button></div>' +
+        '<div class="ip-sub" style="margin:-2px 0 10px">Trust-owned policy? Create one "insured only" link for the person being insured and one "trust owner" link for the grantor. Each person sees only their own part, and you see both here.</div>' +
         (spouseName ? '<div class="ip-sub" style="margin:-2px 0 10px">' + esc(spouseName) + ' is on this record as the spouse. Choose "Application Intake for ' + esc(spouseName) + '" to give them their own private link.</div>' : '') +
         '<div id="ip-new"></div>' + (note ? '<div class="ip-msg" style="color:var(--error,#e05757)">' + esc(note) + '</div>' : '');
       if (!(data.invites || []).length) html += '<div class="ip-sub" style="font-style:italic">No links created yet.</div>';
       (data.invites || []).forEach(function (i) {
         var st = i.status === 'submitted' ? 'submitted' : i.status === 'revoked' ? 'revoked' : i.expired ? 'expired' : i.status;
         var sub = subs[i.id], live = st === 'sent' || st === 'opened';
-        html += '<div class="ip-item"><div class="ip-main"><strong>' + (i.form === 'annuity' ? 'Annuity Supplement' : 'Application Intake') + (i.role === 'spouse' ? ' (spouse)' : '') + '</strong>' +
+        html += '<div class="ip-item"><div class="ip-main"><strong>' + (i.form === 'annuity' ? 'Annuity Supplement' : 'Application Intake') + (i.role === 'spouse' ? ' (spouse)' : '') + (i.part === 'insured' ? ' (insured)' : i.part === 'grantor' ? ' (trust owner)' : '') + '</strong>' +
           '<span class="ip-chip" style="color:' + COLORS[st] + '">' + STATUS[st] + '</span>' +
           '<div class="ip-sub">Created ' + fmt(i.created_at) + (i.submitted_at ? ' · Submitted ' + fmt(i.submitted_at) : i.opened_at ? ' · Opened ' + fmt(i.opened_at) : '') + (live ? ' · Expires ' + fmt(i.expires_at) : '') + '</div>' + (sub ? '<div class="ip-sub">' + (sub.last_viewed_at ? 'Last viewed ' + fmt(sub.last_viewed_at) + ' by ' + esc(sub.last_viewed_by || 'Unknown') : 'Not viewed yet') + '</div>' : '') + '</div>' +
           (live ? '<button class="ip-btn ghost" data-copy="' + i.id + '">Copy link</button><button class="ip-btn ghost" data-revoke="' + i.id + '">Revoke</button>' : '') +
@@ -163,7 +166,7 @@
 
     function showNew(link, kind) {
       var box = document.getElementById('ip-new'); if (!box) return;
-      var who = kind.spouse ? spouseName : firstName;
+      var who = kind.spouse ? spouseName : kind.other ? '' : firstName;
       var hi = who ? 'Hi ' + who + ', ' : 'Hi, ';
       var msg = hi + 'here is your secure link for the ' + kind.intro + ': ' + link + ' Questions? Call our office at 773-318-9608 or send us an email at support@integratedplanningpartners.com.';
       box.innerHTML = '<div class="ip-item" style="border-color:var(--gold,#C8A96E)"><div class="ip-main"><div class="ip-sub" style="margin-bottom:6px">New link ready. Paste it into an email or text message.</div>' +
