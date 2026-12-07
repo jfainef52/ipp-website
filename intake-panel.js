@@ -1,7 +1,7 @@
 /*
  * Application Intake panel for the advisor dashboard.
  * Adds an "Application Intake" section to each client's detail screen:
- *   - create a secure link (life intake or annuity supplement) and copy it
+ *   - create a secure link (life insurance application intake) and copy it
  *   - re-copy, revoke, and track each link (sent, opened, submitted)
  *   - open submitted answers in intake-view.html
  * Load it once, after the dashboard's own script:   <script src="intake-panel.js"></script>
@@ -17,8 +17,6 @@
     life_insured: { label: 'Application Intake: insured only (personal and health, for a trust-owned policy)', body: { form: 'life', part: 'insured' }, intro: 'application intake' },
     life_grantor: { label: 'Application Intake: trust owner / grantor (trust, finances, premium payments)', body: { form: 'life', role: 'other', part: 'grantor' }, intro: 'trust owner information', other: true },
     life_spouse: { label: '', body: { form: 'life', role: 'spouse' }, intro: 'application intake', spouse: true },
-    annuity_new: { label: 'Annuity Supplement (client has not done the Application Intake)', body: { form: 'annuity', annuity_mode: 'none' }, intro: 'annuity supplement' },
-    annuity_done:{ label: 'Annuity Supplement (client already did the Application Intake)', body: { form: 'annuity', annuity_mode: 'done' }, intro: 'annuity supplement' }
   };
   var STATUS = { sent: 'Sent', opened: 'Opened', submitted: 'Submitted', revoked: 'Revoked', expired: 'Expired' };
   var COLORS = { sent: '#C8A96E', opened: '#E0A94A', submitted: '#4caf7d', revoked: '#8a9ab0', expired: '#8a9ab0' };
